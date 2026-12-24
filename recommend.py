@@ -27,18 +27,18 @@ unit = matrix / lengths[:, None]
 def recommend(name, n=5):
     matches = movies[movies["title"].str.contains(name, case=False, regex=False)]
     if matches.empty:
-        print("Movie not found")
-        return
+        return None
 
     index = matches.index[0]
-    print("Because you liked:", movies.loc[index, "title"])
-
     scores = unit @ unit[index]
     order = np.lexsort((-movies["weighted"].to_numpy(), -scores.round(6)))
     order = [i for i in order if i != index][:n]
 
-    for i in order:
-        print(movies.loc[i, "title"], round(float(scores[i]), 2),
-              "rating:", round(float(movies.loc[i, "weighted"]), 2))
-
-recommend(input("Enter a movie name: "))
+    return {
+        "liked": movies.loc[index, "title"],
+        "results": [
+            {"title": movies.loc[i, "title"],
+             "rating": round(float(movies.loc[i, "weighted"]), 2)}
+            for i in order
+        ],
+    }
