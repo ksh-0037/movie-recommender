@@ -1,50 +1,99 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Movie Recommender</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Movie Match</title>
   <style>
-    body { font-family: sans-serif; max-width: 500px; margin: 40px auto; padding: 0 16px; }
-    input { width: 70%; padding: 8px; }
-    button { padding: 8px 16px; }
-    li { margin: 8px 0; }
+    :root { --accent: #6c47d9; --soft: #f0ebfd; --ink: #1c1b22; --muted: #66636f; --line: #e4e1ea; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           color: var(--ink); background: linear-gradient(180deg, var(--soft), #fff 60%); line-height: 1.5; }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 16px; }
+    .icon { font-size: 44px; }
+    h1 { margin: 8px 0 4px; font-size: 2rem; letter-spacing: -0.02em; }
+    .sub { margin: 0 0 24px; color: var(--muted); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px;
+            box-shadow: 0 10px 30px rgba(30, 20, 60, 0.07); }
+    input, textarea { width: 100%; font: inherit; padding: 12px 14px; border: 1px solid var(--line);
+            border-radius: 10px; background: #fff; color: var(--ink); }
+    textarea { min-height: 130px; resize: vertical; }
+    input:focus, textarea:focus { outline: 3px solid var(--soft); border-color: var(--accent); }
+    button { font: inherit; cursor: pointer; }
+    .primary { margin-top: 12px; width: 100%; padding: 12px; border: 0; border-radius: 10px;
+            background: var(--accent); color: #fff; font-weight: 600; }
+    .primary:hover { filter: brightness(1.1); }
+    .primary:disabled { opacity: 0.6; cursor: wait; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 12px;
+            font-size: 0.85rem; color: var(--muted); }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .status { margin: 20px 4px; color: var(--muted); min-height: 1.5em; }
+    footer { margin-top: 32px; text-align: center; font-size: 0.85rem; color: var(--muted); }
+    footer a { color: var(--accent); }
+    ol { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff;
+         border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+    .rating { white-space: nowrap; font-weight: 600; color: var(--accent); }
   </style>
 </head>
 <body>
-  <h1>Movie Recommender</h1>
-  <form id="form">
-    <input id="movie" placeholder="Enter a movie name" required>
-    <button>Recommend</button>
-  </form>
-  <p id="message"></p>
-  <ul id="list"></ul>
-
+  <main>
+    <div class="icon">🎬</div>
+    <h1>Movie Match</h1>
+    <p class="sub">Name a movie you liked and get five similar ones.</p>
+    <form id="form" class="card">
+      <input id="field" placeholder="Enter a movie name" required>
+      <button id="button" class="primary">Recommend</button>
+      <div class="chips">
+        <button type="button" class="chip" data-value="Up">Up</button>
+        <button type="button" class="chip" data-value="The Godfather">The Godfather</button>
+        <button type="button" class="chip" data-value="Toy Story">Toy Story</button>
+      </div>
+    </form>
+    <div id="status" class="status" aria-live="polite"></div>
+    <ol id="list"></ol>
+    <footer>Built by Kshitija Raskar · <a href="https://github.com/ksh-0037/movie-recommender">View code</a></footer>
+  </main>
   <script>
     const form = document.getElementById("form");
-    const message = document.getElementById("message");
-    const list = document.getElementById("list");
+    const field = document.getElementById("field");
+    const button = document.getElementById("button");
+    const status = document.getElementById("status");
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();   // stop the page from reloading
-      list.innerHTML = "";
-      message.textContent = "Searching...";
-
-      const name = document.getElementById("movie").value;
-      const response = await fetch("/api/recommend?movie=" + encodeURIComponent(name));
-      const data = await response.json();
-
-      if (!response.ok) {
-        message.textContent = data.error;
-        return;
-      }
-
-      message.textContent = "Because you liked " + data.liked + ":";
-      for (const movie of data.results) {
-        const item = document.createElement("li");
-        item.textContent = movie.title + " (rating " + movie.rating + ")";
-        list.appendChild(item);
-      }
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.onclick = () => { field.value = chip.dataset.value; form.requestSubmit(); };
     });
+
+    const list = document.getElementById("list");
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      list.textContent = "";
+      status.textContent = "Searching... the first try can take a minute.";
+      try {
+        const response = await fetch("/api/recommend?movie=" + encodeURIComponent(field.value));
+        const data = await response.json();
+        if (!response.ok) {
+          status.textContent = data.error;
+        } else {
+          status.textContent = "Because you liked " + data.liked + ":";
+          for (const movie of data.results) {
+            const item = document.createElement("li");
+            const title = document.createElement("span");
+            const rating = document.createElement("span");
+            title.textContent = movie.title;
+            rating.textContent = "★ " + movie.rating;
+            rating.className = "rating";
+            item.append(title, rating);
+            list.appendChild(item);
+          }
+        }
+      } catch {
+        status.textContent = "Something went wrong. Please try again.";
+      }
+      button.disabled = false;
+    };
   </script>
 </body>
 </html>
